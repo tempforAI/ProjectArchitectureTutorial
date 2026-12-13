@@ -1,0 +1,16 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  datasource:
+    url: jdbc:h2:mem:leaf;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+
+# 自己的配置：ZooKeeper 地址
+app:
+  zk-hosts: ${ZK_HOSTS:localhost:2181}

@@ -1,0 +1,48 @@
+# 一条命令启动 Redis、ZooKeeper、Java 版、Python 版
+#   docker compose up --build
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （接口文档：http://localhost:8000/docs）
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  zookeeper:
+    image: zookeeper:3.9
+    ports:
+      - "2181:2181"
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 3s
+      retries: 30
+
+  java-app:
+    build: ./java
+    environment:
+      REDIS_HOST: redis
+      ZK_HOSTS: zookeeper:2181
+    ports:
+      - "8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      zookeeper:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    environment:
+      REDIS_HOST: redis
+      ZK_HOSTS: zookeeper:2181
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      zookeeper:
+        condition: service_healthy
