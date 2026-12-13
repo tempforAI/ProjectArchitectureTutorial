@@ -1,0 +1,16 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  elasticsearch:
+    uris: ${ES_URL:http://localhost:9200}
+    socket-timeout: 60s
+  datasource:
+    # 「主库」：SQLite 文件。换成 MySQL 只需要改这里的 url 和驱动，同步逻辑不用动
+    url: jdbc:sqlite:${DB_PATH:/tmp/es-demo-java.db}?busy_timeout=10000
+    hikari:
+      maximum-pool-size: 4
+
+demo:
+  # 业务代码只认别名，不认真实的索引名
+  alias: ${INDEX_ALIAS:java-products}

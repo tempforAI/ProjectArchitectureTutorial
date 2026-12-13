@@ -1,0 +1,45 @@
+# 一条命令启动：Elasticsearch（单节点）+ Java 版 + Python 版
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+#   ES 本身   http://localhost:9200
+#   python scripts/demo.py                       # 测 Python 版
+#   python scripts/demo.py http://localhost:8080 # 测 Java 版
+services:
+  elasticsearch:
+    # Docker Hub 上的官方镜像；也可以用 docker.elastic.co/elasticsearch/elasticsearch:8.19.3，内容一样
+    image: elasticsearch:8.19.3
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node          # 单节点，开发用
+      xpack.security.enabled: "false"      # 关掉账号密码和 HTTPS，方便学习。生产环境一定要打开
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"    # 堆内存 512MB，够这个例子用。生产环境一般设为机器内存的一半，不超过 31GB
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      ES_URL: http://elasticsearch:9200
+      INDEX_ALIAS: java-products
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      ES_URL: http://elasticsearch:9200
+      INDEX_ALIAS: py-products
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
