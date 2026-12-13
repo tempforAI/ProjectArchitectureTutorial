@@ -1,0 +1,29 @@
+server:
+  port: ${PORT:8080}
+
+# 两个版本（Java、Python）共用一个 Kafka 时，用前缀把各自的 topic 和消费组隔开，互不干扰
+demo:
+  prefix: ${TOPIC_PREFIX:java.}
+
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # acks=all：所有同步副本都写成功才算发送成功，最不容易丢消息
+      acks: all
+      properties:
+        # 生产者幂等：网络抖动导致的重试不会在 Kafka 里写出重复消息（Kafka 3.0 起默认开启，这里写出来提醒你）
+        enable.idempotence: true
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # 新的消费组第一次启动时，从最早的消息开始读
+      auto-offset-reset: earliest
+      # 关掉自动提交，由 spring-kafka 在「处理完之后」提交 offset
+      enable-auto-commit: false
+
+logging:
+  level:
+    org.apache.kafka: WARN
