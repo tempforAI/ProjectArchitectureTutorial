@@ -1,0 +1,31 @@
+# 一条命令启动：Java 版三个进程 + Python 版三个进程（两个版本功能完全一样，任选一组体验）
+#   docker compose up --build
+# Java 版：总线 http://localhost:8080   订单系统 http://localhost:8081   ERP http://localhost:8082
+# Python 版：总线 http://localhost:8000 订单系统 http://localhost:8001   ERP http://localhost:8002
+# 调用关系：客户端 → 订单系统 → 总线 → ERP。订单系统只知道总线的地址，不知道 ERP 在哪。
+services:
+  java-erp:
+    build: ./java
+    environment: { ROLE: erp, PORT: "8082" }
+    ports: ["8082:8082"]
+  java-bus:
+    build: ./java
+    environment: { ROLE: bus, PORT: "8080", ERP_URL: "http://java-erp:8082", BUS_WORKERS: "2" }
+    ports: ["8080:8080"]
+  java-order:
+    build: ./java
+    environment: { ROLE: order, PORT: "8081", BUS_URL: "http://java-bus:8080" }
+    ports: ["8081:8081"]
+
+  python-erp:
+    build: ./python
+    environment: { APP: erp_service, PORT: "8002" }
+    ports: ["8002:8002"]
+  python-bus:
+    build: ./python
+    environment: { APP: bus, PORT: "8000", ERP_URL: "http://python-erp:8002", BUS_WORKERS: "2" }
+    ports: ["8000:8000"]
+  python-order:
+    build: ./python
+    environment: { APP: order_service, PORT: "8001", BUS_URL: "http://python-bus:8000" }
+    ports: ["8001:8001"]

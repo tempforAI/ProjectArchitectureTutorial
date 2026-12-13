@@ -1,0 +1,13 @@
+# 同一个程序，三种角色：ROLE=bus（默认）/ order / erp。每种角色只加载自己包里的类（@Profile）
+spring:
+  application:
+    name: soa-shop
+  profiles:
+    active: ${ROLE:bus}
+server:
+  port: ${PORT:8080}
+soa:
+  bus-url: ${BUS_URL:http://localhost:8080}
+  erp-url: ${ERP_URL:http://localhost:8082}
+  bus-workers: ${BUS_WORKERS:2}      # 总线同时能处理几个调用
+  erp-delay-ms: ${ERP_DELAY_MS:200}  # 老 ERP 每次调用要多久
