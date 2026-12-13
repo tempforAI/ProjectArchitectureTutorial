@@ -1,0 +1,99 @@
+# v3：单体 + MySQL + Redis + Kafka。一条命令启动：
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+# 两个版本共用 MySQL、Redis、Kafka，但各用各的库、Redis 编号、Kafka 主题和消费组，互不干扰。
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: shop
+      MYSQL_PASSWORD: shop
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # v3 新增：Kafka（KRaft 模式，不需要 ZooKeeper）。单节点，只适合本地学习。
+  # 两个监听地址：容器之间用 kafka:9092，宿主机上的程序用 localhost:9094
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+    healthcheck:        # 用自带的命令行工具连一下；它本身是个 Java 程序，启动要几秒，所以超时给得宽一点
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 30s
+      start_period: 15s
+      retries: 20
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/shop_java?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      DB_USER: shop
+      DB_PASSWORD: shop
+      REDIS_HOST: redis
+      REDIS_DB: "0"
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-java
+      GROUP_PREFIX: java-
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      DB_URL: mysql+pymysql://shop:shop@mysql:3306/shop_python?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/1
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-python
+      GROUP_PREFIX: python-
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
