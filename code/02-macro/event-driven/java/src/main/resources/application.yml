@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8080}
+app:
+  # 我是谁：order（下单，发事件）/ inventory / points / notification / analytics（收事件）
+  role: ${APP_ROLE:order}
+  topic: order-events
+spring:
+  application:
+    name: ${APP_ROLE:order}-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+    producer:
+      # 消息内容用 JSON 字符串，Java 和 Python 写的服务都能读懂
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all          # 等所有副本都写好才算发送成功，消息最不容易丢
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # 一个新的消费组第一次上线时从哪里读：earliest = 从最早的消息开始（可以「补看」历史）
+      auto-offset-reset: earliest
+logging:
+  level:
+    org.apache.kafka: WARN

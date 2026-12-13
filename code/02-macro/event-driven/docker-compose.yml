@@ -1,0 +1,98 @@
+# 事件驱动范例：Kafka + 订单服务（发事件）+ 库存 / 积分 / 通知服务（各自订阅）。
+#
+# Java 版和 Python 版的接口完全一样，用 profile 选一种（两种用同一组端口，不要同时启动）：
+#   docker compose --profile java up --build
+#   docker compose --profile python up --build
+# 过一会儿再「新加」一个统计服务，看它怎么从 Kafka 里补读全部历史：
+#   docker compose --profile java-analytics up -d --build      # 或 python-analytics
+#
+# 端口：订单 8080、库存 8081、积分 8082、通知 8083、统计 8084；Kafka 对宿主机开放 9094
+
+x-java: &java
+  build: ./java
+  depends_on:
+    kafka: { condition: service_healthy }
+
+x-python: &python
+  build: ./python
+  depends_on:
+    kafka: { condition: service_healthy }
+
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    ports: ["9094:9094"]
+    environment:
+      # 单节点 KRaft 模式（Kafka 4 不再需要 ZooKeeper）：这一个进程既是 broker 又是 controller
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # 两个入口：容器之间用 kafka:9092，宿主机上的程序用 localhost:9094
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # 单节点只能有 1 个副本（生产环境至少 3 台 broker、3 个副本）
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+
+  # ---------- Java 版：同一个镜像，APP_ROLE 不同 ----------
+  java-order:
+    <<: *java
+    profiles: ["java"]
+    ports: ["8080:8080"]
+    environment: { APP_ROLE: order, PORT: 8080, KAFKA_BOOTSTRAP: "kafka:9092" }
+  java-inventory:
+    <<: *java
+    profiles: ["java"]
+    ports: ["8081:8081"]
+    environment: { APP_ROLE: inventory, PORT: 8081, KAFKA_BOOTSTRAP: "kafka:9092" }
+  java-points:
+    <<: *java
+    profiles: ["java"]
+    ports: ["8082:8082"]
+    environment: { APP_ROLE: points, PORT: 8082, KAFKA_BOOTSTRAP: "kafka:9092" }
+  java-notification:
+    <<: *java
+    profiles: ["java"]
+    ports: ["8083:8083"]
+    environment: { APP_ROLE: notification, PORT: 8083, KAFKA_BOOTSTRAP: "kafka:9092" }
+  java-analytics:
+    <<: *java
+    profiles: ["java-analytics"]
+    ports: ["8084:8084"]
+    environment: { APP_ROLE: analytics, PORT: 8084, KAFKA_BOOTSTRAP: "kafka:9092" }
+
+  # ---------- Python 版：同一个镜像，ROLE 不同 ----------
+  py-order:
+    <<: *python
+    profiles: ["python"]
+    ports: ["8080:8080"]
+    environment: { ROLE: order, PORT: 8080, KAFKA_BOOTSTRAP: "kafka:9092" }
+  py-inventory:
+    <<: *python
+    profiles: ["python"]
+    ports: ["8081:8081"]
+    environment: { ROLE: inventory, PORT: 8081, KAFKA_BOOTSTRAP: "kafka:9092" }
+  py-points:
+    <<: *python
+    profiles: ["python"]
+    ports: ["8082:8082"]
+    environment: { ROLE: points, PORT: 8082, KAFKA_BOOTSTRAP: "kafka:9092" }
+  py-notification:
+    <<: *python
+    profiles: ["python"]
+    ports: ["8083:8083"]
+    environment: { ROLE: notification, PORT: 8083, KAFKA_BOOTSTRAP: "kafka:9092" }
+  py-analytics:
+    <<: *python
+    profiles: ["python-analytics"]
+    ports: ["8084:8084"]
+    environment: { ROLE: analytics, PORT: 8084, KAFKA_BOOTSTRAP: "kafka:9092" }
