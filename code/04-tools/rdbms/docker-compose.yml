@@ -1,0 +1,63 @@
+# 一条命令启动：MySQL + PostgreSQL + Java 版 + Python 版
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+#   python scripts/demo.py                       # 测 Python 版
+#   python scripts/demo.py http://localhost:8080 # 测 Java 版
+# 注意：两个版本连的是同一组数据库，不要同时跑两个 demo，会互相改库存。
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: shop
+      MYSQL_USER: shop
+      MYSQL_PASSWORD: shop
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-ushop", "-pshop", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  postgres:
+    image: postgres:17
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop", "-d", "shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      MYSQL_HOST: mysql
+      PG_HOST: postgres
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      MYSQL_HOST: mysql
+      PG_DSN: host=postgres port=5432 user=shop password=shop dbname=shop
+    depends_on:
+      mysql:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy

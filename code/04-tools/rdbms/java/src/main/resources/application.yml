@@ -1,0 +1,13 @@
+server:
+  port: ${PORT:8080}
+
+demo:
+  # 两个数据库都叫 shop，用户名、密码都是 shop（和 docker-compose.yml 里一致）
+  mysql:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/shop?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8
+    username: shop
+    password: shop
+  pg:
+    url: jdbc:postgresql://${PG_HOST:localhost}:${PG_PORT:5432}/shop
+    username: shop
+    password: shop

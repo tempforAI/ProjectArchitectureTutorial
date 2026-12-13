@@ -1,0 +1,5 @@
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+PyMySQL==1.2.4
+cryptography==51.0.1
+psycopg[binary]==3.3.10
