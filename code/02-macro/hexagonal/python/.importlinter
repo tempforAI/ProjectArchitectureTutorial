@@ -1,0 +1,34 @@
+; 六边形架构的规矩，交给 import-linter 检查。在 python 目录下运行：lint-imports
+[importlinter]
+root_package = shop
+include_external_packages = True
+
+[importlinter:contract:onion]
+name = 依赖只能从外往里：main → adapters → application → domain
+type = layers
+layers =
+    shop.main
+    shop.adapters
+    shop.application
+    shop.domain
+
+[importlinter:contract:adapters]
+name = 适配器之间互不依赖
+type = independence
+modules =
+    shop.adapters.web
+    shop.adapters.memory
+    shop.adapters.sqlite
+    shop.adapters.sms
+
+[importlinter:contract:core-no-framework]
+name = 业务核心（domain + application）不依赖 Web 框架和数据库驱动
+type = forbidden
+source_modules =
+    shop.domain
+    shop.application
+forbidden_modules =
+    fastapi
+    starlette
+    pydantic
+    sqlite3

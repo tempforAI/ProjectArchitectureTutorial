@@ -1,0 +1,11 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: hexagonal-shop
+  datasource:
+    # 只有 STORAGE=db 时才会真正连接。H2 文件数据库：数据存在 ./data 目录，重启后还在
+    url: jdbc:h2:file:./data/shop
+shop:
+  # 出站适配器选哪个：memory（内存）或 db（H2 数据库）
+  storage: ${STORAGE:memory}

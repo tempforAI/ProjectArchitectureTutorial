@@ -1,0 +1,29 @@
+# 一条命令启动：Java 版 + Python 版（两个版本功能完全一样，任选一个体验）
+#   docker compose up --build                  # 默认插「内存」存储适配器
+#   STORAGE=db docker compose up --build       # 换成「数据库」存储适配器（Java 用 H2 文件库，Python 用 SQLite）
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+# 换存储只改一个环境变量，业务核心的代码一行不动：这就是端口和适配器的意义。
+services:
+  java-app:
+    build: ./java
+    environment:
+      STORAGE: ${STORAGE:-memory}
+    ports:
+      - "8080:8080"
+    volumes:
+      - java-data:/app/data     # 数据库文件放在卷里，容器重建后订单还在
+
+  python-app:
+    build: ./python
+    environment:
+      STORAGE: ${STORAGE:-memory}
+    ports:
+      - "8000:8000"
+    volumes:
+      - python-data:/app/data
+
+volumes:
+  java-data:
+  python-data:

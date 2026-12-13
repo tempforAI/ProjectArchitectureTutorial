@@ -1,0 +1,6 @@
+java/target/
+java/data/
+python/data/
+python/**/__pycache__/
+python/.pytest_cache/
+python/.import_linter_cache/
