@@ -1,0 +1,36 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: order-service
+  datasource:
+    # 默认 H2 内存库；用 MySQL：DB_URL=jdbc:mysql://localhost:3306/order_java DB_USER=shop DB_PASSWORD=shop
+    url: ${DB_URL:jdbc:h2:mem:order;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+  sql:
+    init:
+      mode: always
+
+shop:
+  # 另外两个服务的地址。生产环境写服务名，交给 Nacos / Kubernetes 的服务发现
+  product-url: ${PRODUCT_URL:http://localhost:8081}
+  inventory-url: ${INVENTORY_URL:http://localhost:8083}
+  sms-latency-ms: ${SMS_LATENCY_MS:300}
+  logistics-latency-ms: ${LOGISTICS_LATENCY_MS:500}
+  topic-order-paid: ${TOPIC_ORDER_PAID:order-paid}
+  group-prefix: ${GROUP_PREFIX:}

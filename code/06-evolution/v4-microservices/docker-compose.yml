@@ -1,0 +1,135 @@
+# v4：商品、订单、库存三个服务 + API 网关，每个服务一个数据库，Kafka 继续负责履约。
+#
+#   docker compose up --build java-gateway      # 只起 Java 版（网关 http://localhost:8080）
+#   docker compose up --build python-gateway    # 只起 Python 版（网关 http://localhost:8000）
+#   docker compose up --build                   # 两个版本都起（大约要 3GB 内存）
+#
+# 对外只暴露网关的端口。三个服务之间用服务名互相访问（http://java-product:8081 这样），
+# 这就是 Docker 自带的最简单的「服务发现」。生产环境换成 Nacos、Consul 或 Kubernetes 的 Service。
+x-mysql-wait: &mysql-wait
+  mysql:
+    condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "9094:9094"          # 给宿主机上直接运行的服务用
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 30s
+      start_period: 15s
+      retries: 20
+
+  # ---------------------------------------------------------------- Java 版
+  java-inventory:
+    build: ./java/inventory-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/inventory_java
+      DB_USER: inventory_svc
+      DB_PASSWORD: inventory_pwd
+    depends_on: *mysql-wait
+
+  java-product:
+    build: ./java/product-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/product_java
+      DB_USER: product_svc
+      DB_PASSWORD: product_pwd
+      INVENTORY_URL: http://java-inventory:8083
+    depends_on: *mysql-wait
+
+  java-order:
+    build: ./java/order-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/order_java
+      DB_USER: order_svc
+      DB_PASSWORD: order_pwd
+      PRODUCT_URL: http://java-product:8081
+      INVENTORY_URL: http://java-inventory:8083
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-java
+      GROUP_PREFIX: java-
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  java-gateway:
+    build: ./java/gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PRODUCT_URL: http://java-product:8081
+      ORDER_URL: http://java-order:8082
+      LEGACY_URL: http://legacy-monolith:8080     # 旧单体（本示例没有启动它）
+    depends_on: [java-product, java-order, java-inventory]
+
+  # ---------------------------------------------------------------- Python 版
+  python-inventory:
+    build: ./python/inventory-service
+    environment:
+      DB_URL: mysql+pymysql://inventory_svc:inventory_pwd@mysql:3306/inventory_python?charset=utf8mb4
+    depends_on: *mysql-wait
+
+  python-product:
+    build: ./python/product-service
+    environment:
+      DB_URL: mysql+pymysql://product_svc:product_pwd@mysql:3306/product_python?charset=utf8mb4
+      INVENTORY_URL: http://python-inventory:8003
+    depends_on: *mysql-wait
+
+  python-order:
+    build: ./python/order-service
+    environment:
+      DB_URL: mysql+pymysql://order_svc:order_pwd@mysql:3306/order_python?charset=utf8mb4
+      PRODUCT_URL: http://python-product:8001
+      INVENTORY_URL: http://python-inventory:8003
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-python
+      GROUP_PREFIX: python-
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  python-gateway:
+    build: ./python/gateway
+    ports:
+      - "8000:8000"
+    environment:
+      PRODUCT_URL: http://python-product:8001
+      ORDER_URL: http://python-order:8002
+      LEGACY_URL: http://legacy-monolith:8000
+    depends_on: [python-product, python-order, python-inventory]

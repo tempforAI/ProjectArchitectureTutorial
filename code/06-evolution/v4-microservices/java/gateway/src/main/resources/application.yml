@@ -1,0 +1,31 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 500        # 连后面的服务最多等 500 毫秒
+            response-timeout: 5s        # 后面的服务 5 秒不回就返回 504，不让请求一直挂着
+          routes:
+            # 绞杀者模式：还没迁出来的功能，继续转给旧单体。热销榜（v2 做的）这一版还没拆，
+            # 所以 /products/ranking 要排在 /products/** 前面（order 越小越优先），转给旧系统。
+            # 旧系统没启动时这个接口会返回 5xx，这是预期的。
+            - id: legacy-monolith
+              uri: ${LEGACY_URL:http://localhost:8090}
+              order: -1
+              predicates:
+                - Path=/products/ranking
+            - id: product-service
+              uri: ${PRODUCT_URL:http://localhost:8081}
+              predicates:
+                - Path=/products/**
+            - id: order-service
+              uri: ${ORDER_URL:http://localhost:8082}
+              predicates:
+                - Path=/orders/**,/payments/**,/users/**,/admin/**,/stats
+            # 注意：没有 /inventory/** 的路由。库存服务只给内部服务调用，外面访问不到

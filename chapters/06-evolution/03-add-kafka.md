@@ -504,4 +504,4 @@ Kafka 的原理（分区、副本、ISR、消费组再均衡）见 [4.2 Kafka](.
 
 ---
 
-**上一节**：[6.2 用户多了：加 Redis 缓存](./02-add-redis.md) ｜ **下一节**：[6.4 团队大了：拆分微服务](./04-microservices.md) ｜ [返回本章目录](./README.md)
+**上一节**：[6.2 用户多了：加 Redis 缓存](./02-add-redis.md) ｜ **下一节**：[6.4 团队大了：拆成微服务](./04-microservices.md) ｜ [返回本章目录](./README.md)
