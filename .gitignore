@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+videos/src/models/
+target/
+*.rdb
+*.aof
+.DS_Store
