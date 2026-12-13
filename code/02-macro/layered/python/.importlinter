@@ -1,0 +1,40 @@
+# import-linter 配置：把「分层规则」写成可以自动检查的契约。运行：lint-imports
+[importlinter]
+root_package = app
+# 让 import-linter 也能分析 fastapi 这种第三方包，下面契约三要用
+include_external_packages = True
+
+# 契约一：上层可以依赖下层，下层绝不能 import 上层
+[importlinter:contract:layers]
+name = 分层：main → api → services → repositories → domain，下层不能依赖上层
+type = layers
+layers =
+    app.main
+    app.api
+    app.services
+    app.repositories
+    app.domain
+
+# 契约二：表现层不能跳过业务层直接查数据
+[importlinter:contract:api-no-repo]
+name = 表现层（api）不能直接 import 数据访问层（repositories）
+type = forbidden
+source_modules =
+    app.api
+forbidden_modules =
+    app.repositories
+# api 通过 services 间接用到 repositories 是正常的，只禁止「直接」import
+allow_indirect_imports = True
+
+# 契约三：业务层不能知道 HTTP 的存在
+[importlinter:contract:service-no-web]
+name = 业务层（services）不能 import fastapi
+type = forbidden
+source_modules =
+    app.services
+    app.repositories
+    app.domain
+forbidden_modules =
+    fastapi
+    starlette
+allow_indirect_imports = True
