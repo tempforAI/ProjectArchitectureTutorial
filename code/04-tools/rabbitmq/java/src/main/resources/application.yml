@@ -1,0 +1,27 @@
+server:
+  port: ${PORT:8080}
+
+demo:
+  # 两个版本（Java、Python）共用一个 RabbitMQ 时，用前缀把各自的交换机和队列隔开
+  prefix: ${NAME_PREFIX:java.}
+  # 订单超时时间。真实业务一般是 15 到 30 分钟，演示用 5 秒
+  order-timeout-ms: ${ORDER_TIMEOUT_MS:5000}
+
+spring:
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    # 发布确认：broker 把消息安全落地（持久化消息写盘）后回一个 ack，生产者才算发送成功
+    publisher-confirm-type: correlated
+    # 消息路由不到任何队列时退回给生产者，而不是悄悄丢掉
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        # 每个消费者最多同时拿 10 条没确认的消息，防止一次拉太多压垮自己
+        prefetch: 10
+        # 监听方法抛异常时，不要把消息放回队列（否则会无限重试），而是拒绝，有死信交换机就进死信
+        default-requeue-rejected: false

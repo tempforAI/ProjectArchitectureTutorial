@@ -1,0 +1,40 @@
+# 一条命令启动：RabbitMQ（带管理网页）+ Java 版 + Python 版
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+#   RabbitMQ 管理网页 http://localhost:15672   用户名 guest 密码 guest
+services:
+  rabbitmq:
+    # -management 版本自带管理网页插件，可以直接在浏览器里看交换机、队列、绑定和消息
+    image: rabbitmq:4.1-management
+    ports:
+      - "5672:5672"     # AMQP 协议端口，程序连这个
+      - "15672:15672"   # 管理网页
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      RABBIT_HOST: rabbitmq
+      NAME_PREFIX: java.
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      RABBIT_URL: amqp://guest:guest@rabbitmq:5672/
+      NAME_PREFIX: py.
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
