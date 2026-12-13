@@ -1,0 +1,74 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    # ------------------------------------------------------------------
+    # 服务实例清单。这里先用「写死的地址」（SimpleDiscoveryClient），
+    # 4.8 节会换成 Nacos / Consul 注册中心，实例上线下线就不用改配置了。
+    # ------------------------------------------------------------------
+    discovery:
+      client:
+        simple:
+          instances:
+            product-service:
+              - uri: ${PRODUCT_1_URL:http://localhost:9001}
+              - uri: ${PRODUCT_2_URL:http://localhost:9002}
+            order-service:
+              - uri: ${ORDER_1_URL:http://localhost:9101}
+    gateway:
+      server:
+        webflux:
+          # 信任哪些来源传来的 X-Forwarded-For（这里是内网地址，也就是前面的 Nginx）。
+          # 不配置的话，出于安全考虑网关不会添加 X-Forwarded-* 请求头，后端就拿不到真实客户端 IP。
+          trusted-proxies: "127\\.0\\.0\\.1|10\\..*|172\\..*|192\\.168\\..*"
+          # 所有路由的下游超时：连接最多等 1 秒，响应最多等 3 秒
+
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 3s
+          routes:
+            # ---------------- 路由 1：商品，谁都能看 ----------------
+            - id: product-route
+              uri: lb://product-service          # lb:// 表示「按服务名负载均衡」，默认轮询
+              predicates:                        # 断言：满足条件的请求才走这条路由
+                - Path=/api/products/**
+              filters:                           # 过滤器：转发前后对请求、响应动手脚
+                - StripPrefix=1                  # 去掉第一段路径：/api/products/1 → /products/1
+                - name: Retry                    # 某个实例连不上时，GET 请求换一个实例再试一次
+                  args:
+                    retries: 1
+                    methods: GET
+            # ---------------- 路由 2：订单，必须登录，并且限流 ----------------
+            - id: order-route
+              uri: lb://order-service
+              predicates:
+                - Path=/api/orders/**
+              filters:
+                - Auth                           # 自定义鉴权过滤器（AuthGatewayFilterFactory）
+                - StripPrefix=1
+                - name: RequestRateLimiter       # 内置限流过滤器：令牌桶，计数放在 Redis
+                  args:
+                    redis-rate-limiter.replenishRate: 2     # 每秒往桶里放 2 个令牌
+                    redis-rate-limiter.burstCapacity: 4     # 桶最多装 4 个，允许短时间突发 4 个请求
+                    redis-rate-limiter.requestedTokens: 1   # 每个请求消耗 1 个令牌
+                    key-resolver: "#{@userKeyResolver}"     # 按用户限流（见 RateLimitConfig）
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,gateway        # /actuator/gateway/routes 可以看到上面的路由
+  endpoint:
+    gateway:
+      access: read-only
+
+logging:
+  level:
+    access: INFO
