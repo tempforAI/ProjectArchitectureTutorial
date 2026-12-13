@@ -1,0 +1,38 @@
+# 告警规则：条件持续成立 for 指定的时间后才触发，避免偶尔的抖动吵醒人。
+# 真实环境里还要部署 Alertmanager，负责把告警去重、分组，再发到钉钉、飞书、企业微信、短信。
+groups:
+  - name: order-service
+    rules:
+      # 错误率：最近 1 分钟里，5xx 的请求占所有下单请求的比例超过 5%
+      - alert: OrderHighErrorRate
+        expr: |
+          sum by (application) (rate(http_server_requests_seconds_count{uri="/api/orders", outcome="SERVER_ERROR"}[1m]))
+            /
+          sum by (application) (rate(http_server_requests_seconds_count{uri="/api/orders"}[1m]))
+            > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.application }} 下单错误率 {{ $value | humanizePercentage }}"
+
+      # 慢：P99 超过 500 毫秒。看 P99 而不是平均值，平均值会把少数很慢的请求「平均」掉
+      - alert: OrderSlowP99
+        expr: |
+          histogram_quantile(0.99,
+            sum by (application, le) (rate(http_server_requests_seconds_bucket{uri="/api/orders"}[1m]))
+          ) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.application }} 下单 P99 耗时 {{ $value | humanizeDuration }}"
+
+      # 服务挂了：Prometheus 拉不到指标
+      - alert: OrderServiceDown
+        expr: up{job=~"order-.*"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} 无法访问"

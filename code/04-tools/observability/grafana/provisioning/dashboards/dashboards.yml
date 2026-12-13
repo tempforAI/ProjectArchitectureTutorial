@@ -1,0 +1,8 @@
+# 启动时自动加载 /var/lib/grafana/dashboards 下的看板 JSON 文件
+apiVersion: 1
+providers:
+  - name: tutorial
+    folder: 架构教程
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

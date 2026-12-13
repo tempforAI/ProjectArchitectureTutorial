@@ -1,0 +1,28 @@
+# Prometheus 的工作方式是「拉」：每隔 scrape_interval 秒，主动去每个服务的指标接口读一次当前值，存起来。
+global:
+  scrape_interval: 15s       # 多久拉一次。越短越实时，存储也越大
+  evaluation_interval: 15s   # 多久计算一次告警规则
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # Prometheus 自己的指标
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Java 版：Spring Boot Actuator 的指标接口
+  - job_name: order-java
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["order-java:8080"]
+
+  # Python 版：prometheus-client 提供的指标接口
+  - job_name: order-python
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["order-python:8090"]
+
+# 在 Kubernetes 里一般不会这样一个个写死地址，而是用 kubernetes_sd_configs 自动发现所有 Pod，
+# 或者装 Prometheus Operator，用 ServiceMonitor 声明「要拉哪些服务」。

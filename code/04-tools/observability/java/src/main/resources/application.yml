@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: order-java
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # prometheus：给 Prometheus 来拉指标的接口 /actuator/prometheus
+        include: health,info,prometheus
+  metrics:
+    # 给所有指标加一个 application 标签，Grafana 里用它区分不同的服务
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # 为 HTTP 请求耗时生成直方图（_bucket），Prometheus 才能算 P95、P99。
+      # 不开的话只有平均值和最大值，平均值会把少数慢请求「平均」掉
+      percentiles-histogram:
+        http.server.requests: true
+      # 直方图的上下限，太细会产生很多时间序列
+      minimum-expected-value:
+        http.server.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 5s
+  tracing:
+    # 采样率：1.0 表示每个请求都记录链路。生产环境流量大时一般设 0.1 甚至更低，否则存储扛不住
+    sampling:
+      probability: ${TRACING_SAMPLING:1.0}
+  # 链路数据发到哪：management.otlp.tracing.endpoint。
+  # 这里故意不写：不配置就不发送（traceId 照样生成、照样出现在日志里），本地单独跑也不会报错。
+  # docker compose 里通过环境变量 MANAGEMENT_OTLP_TRACING_ENDPOINT=http://jaeger:4318/v1/traces 打开。
+  # 注意不能写成空字符串，空字符串会被当成「配置了一个非法地址」，启动直接失败。
+
+logging:
+  structured:
+    format:
+      # 日志输出成 JSON（ECS 格式，Elastic 定义的通用字段规范），一行一条，
+      # ELK、Loki 这些日志系统可以直接按字段解析，不用写正则去切日志
+      console: ${LOG_FORMAT:ecs}

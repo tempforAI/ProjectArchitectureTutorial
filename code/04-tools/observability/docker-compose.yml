@@ -1,0 +1,65 @@
+# ============================================================
+# 可观测性三件套：
+#   指标 Metrics：order-java / order-python 暴露指标 → Prometheus 定时拉取 → Grafana 画图
+#   链路 Tracing：两个服务把 span 用 OTLP 协议发给 Jaeger → 在 Jaeger 网页按 traceId 查看
+#   日志 Logging：两个服务输出 JSON 日志到标准输出 → docker compose logs 查看
+#                 （生产环境由 Filebeat/Fluent Bit 收集进 ELK，或者由 Promtail/Alloy 收集进 Loki）
+#
+# 启动：docker compose up -d --build
+#   Grafana     http://localhost:3000   （admin / admin，看板在「架构教程」文件夹）
+#   Prometheus  http://localhost:9090   （Alerts 页面能看到告警规则）
+#   Jaeger      http://localhost:16686
+#   Java 版     http://localhost:8080
+#   Python 版   http://localhost:8090
+# 宿主机端口都可以用环境变量改，比如 GRAFANA_PORT=13000 docker compose up -d
+# ============================================================
+name: ch4-observability
+
+services:
+  order-java:
+    build: ./java
+    ports:
+      - "${JAVA_PORT:-8080}:8080"
+    environment:
+      # 打开链路上报，发给 Jaeger 的 OTLP HTTP 接口
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: http://jaeger:4318/v1/traces
+    depends_on: [jaeger]
+
+  order-python:
+    build: ./python
+    ports:
+      - "${PYTHON_PORT:-8090}:8090"
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    depends_on: [jaeger]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      # 指标保留 3 天。默认 15 天；生产环境要长期保存一般接 Thanos、VictoriaMetrics 之类的远程存储
+      - --storage.tsdb.retention.time=3d
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin   # 仅限本地演示
+    volumes:
+      # 自动配置数据源和看板，打开网页就能直接看
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+  jaeger:
+    # Jaeger v2 的单机版：接收链路数据 + 存在内存里 + 提供查询网页，演示够用了
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
