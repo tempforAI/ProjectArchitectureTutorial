@@ -1,0 +1,13 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  data:
+    mongodb:
+      # directConnection=true：直接连这个节点，不按副本集成员列表去找其他节点（本地单节点副本集需要）
+      uri: ${MONGO_URL:mongodb://localhost:27017/?directConnection=true}
+      # 连接串里没写库名时，Spring Data 需要这个默认库名（本项目实际用 demo.db 指定的库）
+      database: ${MONGO_DB:shop_java}
+
+demo:
+  db: ${MONGO_DB:shop_java}

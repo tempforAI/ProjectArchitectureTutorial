@@ -1,0 +1,50 @@
+# 一条命令启动：MongoDB（单节点副本集）+ Java 版 + Python 版
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+#   MongoDB   mongodb://localhost:27017/?directConnection=true
+#   python scripts/demo.py                       # 测 Python 版
+#   python scripts/demo.py http://localhost:8080 # 测 Java 版
+services:
+  mongo:
+    image: mongo:8.0
+    # 多文档事务需要副本集。开发时起一个只有一个成员的副本集就行
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    healthcheck:
+      # 第一次启动时副本集还没初始化：rs.status() 报错，就执行 rs.initiate()。
+      # 等这个节点成为主节点（myState 为 1）才算健康，应用才会启动
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { quit(rs.status().myState === 1 ? 0 : 1) } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}); quit(1) }"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 5s
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      MONGO_URL: mongodb://mongo:27017/?directConnection=true
+      MONGO_DB: shop_java
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://mongo:27017/?directConnection=true
+      MONGO_DB: shop_py
+    depends_on:
+      mongo:
+        condition: service_healthy
