@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    # 默认：H2 内存数据库（MODE=MySQL 让它尽量模仿 MySQL 的语法），什么都不用装
+    # 用 MySQL：设置环境变量 DB_URL=jdbc:mysql://localhost:3306/shop_java  DB_USER=shop  DB_PASSWORD=shop
+    url: ${DB_URL:jdbc:h2:mem:shop;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+  data:
+    redis:                # v2 新增
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:0}   # Java 版用 0 号库，Python 版用 1 号库，同一个 Redis 互不干扰
+  sql:
+    init:
+      mode: always          # 每次启动执行 schema.sql（里面都是 CREATE TABLE IF NOT EXISTS，可以重复执行）
+
+shop:
+  # 模拟「商品详情」这类要关联好几张表的查询：每次耗时 30 毫秒，
+  # 并且数据库同一时刻只能高效处理 10 个这样的查询（再多就要排队）。
+  # 这两个数字让你在压测时能直观看到「数据库是瓶颈」，6.2 节加 Redis 之后再对比。
+  db-latency-ms: ${DB_LATENCY_MS:30}
+  db-max-concurrency: ${DB_MAX_CONCURRENCY:10}
+  # 模拟两个外部接口的耗时：短信平台、物流公司
+  sms-latency-ms: ${SMS_LATENCY_MS:300}
+  logistics-latency-ms: ${LOGISTICS_LATENCY_MS:500}
