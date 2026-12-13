@@ -1,1 +1,25 @@
 redis r eh d ih s 7 9 7 8 7
+nginx eh n jh ih n eh k s 10 7 7 9 7 8 7 7
+kubernetes k uw b er n eh t iy z 7 10 7 8 7 9 7 8 7
+mongodb m aa ng g ow d iy b iy 7 9 7 7 8 7 10 7 9
+mongo m aa ng g ow 7 9 7 7 8
+nacos n aa k ow s 7 9 7 8 7
+prometheus p r ah m iy th iy ah s 7 7 8 7 9 7 8 8 7
+grafana g r ah f aa n ah 7 7 8 7 9 7 8
+elasticsearch ih l ae s t ih k s er ch 8 7 9 7 7 8 7 7 10 7
+postgres p ow s t g r eh s 7 9 7 7 7 7 8 7
+postgresql p ow s t g r eh s k y uw eh l 7 10 7 7 7 7 8 7 7 7 9 10 7
+mysql m ay eh s k y uw eh l 7 10 10 7 7 7 9 10 7
+serverless s er v er l ah s 7 9 7 8 7 8 7
+kibana k ih b aa n ah 7 8 7 9 7 8
+logstash l ao g s t ae sh 7 9 7 7 7 10 7
+zookeeper z uw k iy p er 7 9 7 10 7 8
+istio ih s t iy ow 9 7 7 8 10
+hystrix hh ih s t r ih k s 7 9 7 7 7 8 7 7
+fastapi f ae s t ey p iy ay 7 9 7 7 10 7 8 10
+json jh ey s ah n 7 9 7 8 7
+rabbitmq r ae b ah t eh m k y uw 7 9 7 8 7 10 7 7 7 9
+rocketmq r aa k ah t eh m k y uw 7 9 7 8 7 10 7 7 7 9
+valkey v ae l k iy 7 9 7 7 10
+memcached m eh m k ae sh t 7 9 7 7 10 7 7
+seata s iy ah t ah 7 9 8 7 8
