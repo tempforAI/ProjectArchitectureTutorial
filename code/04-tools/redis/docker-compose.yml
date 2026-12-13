@@ -1,0 +1,37 @@
+# 一条命令启动：Redis + Java 版 + Python 版
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6379:6379"
+    # 演示用配置：最多使用 256MB 内存，满了以后按 LRU 淘汰所有 key；同时开启 AOF 持久化
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
