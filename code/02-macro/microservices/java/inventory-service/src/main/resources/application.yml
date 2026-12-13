@@ -1,0 +1,13 @@
+server:
+  port: ${PORT:8082}
+spring:
+  application:
+    name: inventory-service
+  # 库存服务只连自己的数据库 inventory_db。订单服务连不到这里，也不应该连。
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5434/inventory_db}
+    username: ${DB_USER:app}
+    password: ${DB_PASSWORD:app}
+  sql:
+    init:
+      mode: always   # 启动时执行 schema.sql，建表并放入演示数据

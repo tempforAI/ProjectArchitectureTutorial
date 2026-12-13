@@ -1,0 +1,93 @@
+# 微服务范例：网关 + 订单服务 + 库存服务，每个服务一个独立的数据库。
+#
+# Java 版和 Python 版的接口完全一样，用 profile 选一种来启动（两种用的是同一组端口，不要同时启动）：
+#   docker compose --profile java up --build       # Java：Spring Cloud Gateway + Spring Boot
+#   docker compose --profile python up --build     # Python：FastAPI
+# 启动后所有请求都走网关：http://localhost:8080/api/...
+#
+# 想体验「独立部署」：只重启一个服务，其他服务不受影响
+#   docker compose --profile java restart java-inventory
+
+x-order-db-env: &order-db-env
+  POSTGRES_DB: order_db
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: app
+
+x-inventory-db-env: &inventory-db-env
+  POSTGRES_DB: inventory_db
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: app
+
+services:
+  # ---------- 两个数据库：订单库和库存库是两台独立的数据库服务器 ----------
+  order-db:
+    image: postgres:17
+    environment: *order-db-env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d order_db"]
+      interval: 2s
+      retries: 20
+
+  inventory-db:
+    image: postgres:17
+    environment: *inventory-db-env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d inventory_db"]
+      interval: 2s
+      retries: 20
+
+  # ---------- Java 版 ----------
+  java-inventory:
+    profiles: ["java"]
+    build: ./java/inventory-service
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: jdbc:postgresql://inventory-db:5432/inventory_db
+    depends_on:
+      inventory-db: { condition: service_healthy }
+
+  java-order:
+    profiles: ["java"]
+    build: ./java/order-service
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:postgresql://order-db:5432/order_db
+      INVENTORY_URL: http://java-inventory:8082
+    depends_on:
+      order-db: { condition: service_healthy }
+
+  java-gateway:
+    profiles: ["java"]
+    build: ./java/gateway
+    ports: ["8080:8080"]
+    environment:
+      ORDER_URL: http://java-order:8081
+      INVENTORY_URL: http://java-inventory:8082
+
+  # ---------- Python 版 ----------
+  py-inventory:
+    profiles: ["python"]
+    build: ./python/inventory_service
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: postgresql://app:app@inventory-db:5432/inventory_db
+    depends_on:
+      inventory-db: { condition: service_healthy }
+
+  py-order:
+    profiles: ["python"]
+    build: ./python/order_service
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: postgresql://app:app@order-db:5432/order_db
+      INVENTORY_URL: http://py-inventory:8082
+    depends_on:
+      order-db: { condition: service_healthy }
+
+  py-gateway:
+    profiles: ["python"]
+    build: ./python/gateway
+    ports: ["8080:8080"]
+    environment:
+      ORDER_URL: http://py-order:8081
+      INVENTORY_URL: http://py-inventory:8082
