@@ -1,0 +1,47 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: inventory-service           # 服务名：别人就用这个名字找到你；也决定了读哪份远程配置
+  config:
+    # 启动时从 Consul 读配置。optional: 表示 Consul 连不上也能用本地默认值启动
+    import: "optional:consul:"
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      # ---------------- 配置中心 ----------------
+      config:
+        format: YAML                  # KV 里存的是一整段 YAML
+        prefixes: config              # 读 config/<服务名>/data 这个 key
+        data-key: data
+        watch:
+          enabled: true               # 监听变化，变了就刷新（默认就是开启的）
+          delay: 1000                 # 每 1 秒检查一次
+      # ---------------- 注册中心 ----------------
+      discovery:
+        instance-id: ${INSTANCE_ID:inventory-java-${server.port}}   # 实例 id 必须唯一，同一个 id 后注册的会覆盖先注册的
+        # 告诉别人「怎么找到我」：在 docker 里是容器名，本机运行时是 localhost
+        hostname: ${SERVICE_HOST:localhost}
+        port: ${SERVICE_PORT:${server.port}}
+        metadata:
+          lang: java                  # 元数据：随便挂一些标签，调用方可以拿来做灰度、分组
+        health-check-path: /actuator/health
+        health-check-interval: 5s     # Consul 每 5 秒来体检一次
+        health-check-critical-timeout: 30s   # 连续不健康 30 秒，Consul 直接把它注销
+        query-passing: true           # 查询实例时只要「健康」的（默认会把不健康的也返回！）
+    loadbalancer:
+      cache:
+        ttl: 2s                       # 负载均衡器缓存实例列表 2 秒（默认 35 秒，演示时改短，方便观察摘除效果）
+
+# 本地默认值：Consul 里没有配置时用这些
+inventory:
+  low-stock-threshold: 10
+  flash-sale-enabled: false
+  banner: 日常价
+
+management:
+  endpoint:
+    health:
+      show-details: always            # /actuator/health 显示每个检查项的详情

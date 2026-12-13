@@ -1,0 +1,75 @@
+# 一条命令启动：Consul + 库存服务 4 个实例（Java 2 个、Python 2 个，注册在同一个服务名下）
+#   docker compose up --build
+#
+#   Consul 网页控制台     http://localhost:8500/ui      （Services 看注册的实例，Key/Value 改配置）
+#   Java 实例 1 / 2       http://localhost:8081   http://localhost:8082
+#   Python 实例 1 / 2     http://localhost:8091   http://localhost:8092
+services:
+  consul:
+    image: hashicorp/consul:1.20
+    # -dev：单节点开发模式，数据只在内存里，重启就没了。生产环境要 3 或 5 个 server 节点组成集群
+    command: ["agent", "-dev", "-client", "0.0.0.0"]
+    ports:
+      - "8500:8500"
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # 一次性任务：把库存服务的配置写进 Consul KV，写完就退出
+  consul-seed:
+    image: hashicorp/consul:1.20
+    depends_on:
+      consul:
+        condition: service_healthy
+    volumes:
+      - ./consul/inventory-service.yml:/seed/inventory-service.yml:ro
+    entrypoint: ["consul", "kv", "put", "-http-addr=consul:8500",
+                 "config/inventory-service/data", "@/seed/inventory-service.yml"]
+
+  java-inventory-1:
+    build: ./java
+    ports: ["8081:8080"]
+    environment:
+      CONSUL_HOST: consul
+      SERVICE_HOST: java-inventory-1      # 注册到 Consul 的地址：别的容器用这个名字访问它
+      SERVICE_PORT: "8080"
+      INSTANCE_ID: inventory-java-1       # 实例 id 必须唯一
+    depends_on:
+      consul-seed:
+        condition: service_completed_successfully
+
+  java-inventory-2:
+    build: ./java
+    ports: ["8082:8080"]
+    environment:
+      CONSUL_HOST: consul
+      SERVICE_HOST: java-inventory-2
+      SERVICE_PORT: "8080"
+      INSTANCE_ID: inventory-java-2
+    depends_on:
+      consul-seed:
+        condition: service_completed_successfully
+
+  python-inventory-1:
+    build: ./python
+    ports: ["8091:8090"]
+    environment:
+      CONSUL_URL: http://consul:8500
+      SERVICE_HOST: python-inventory-1
+      INSTANCE_ID: inventory-python-1
+    depends_on:
+      consul-seed:
+        condition: service_completed_successfully
+
+  python-inventory-2:
+    build: ./python
+    ports: ["8092:8090"]
+    environment:
+      CONSUL_URL: http://consul:8500
+      SERVICE_HOST: python-inventory-2
+      INSTANCE_ID: inventory-python-2
+    depends_on:
+      consul-seed:
+        condition: service_completed_successfully

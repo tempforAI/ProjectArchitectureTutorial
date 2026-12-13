@@ -1,0 +1,8 @@
+# 库存服务的「远程配置」，docker compose 启动时会被写进 Consul 的 KV 存储：
+#   key = config/inventory-service/data
+# 在 Consul 网页（http://localhost:8500/ui → Key/Value）里改这里的值，
+# 所有库存服务实例几秒内就会拿到新值，不用重启。
+inventory:
+  low-stock-threshold: 10        # 库存低于多少算「库存紧张」
+  flash-sale-enabled: false      # 秒杀活动开关
+  banner: "日常价"               # 商品页上的活动文案
