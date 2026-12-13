@@ -1,0 +1,8 @@
+server:
+  port: ${PORT:8080}
+
+app:
+  # 事件存储文件：只追加，不修改，不删除
+  event-file: ${EVENT_FILE:data/events.jsonl}
+  # 投影延迟（毫秒）：故意让读模型晚一点更新，方便你亲眼看到「最终一致」
+  projection-delay-ms: ${PROJECTION_DELAY_MS:0}

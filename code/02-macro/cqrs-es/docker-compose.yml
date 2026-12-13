@@ -1,0 +1,26 @@
+# CQRS + 事件溯源范例：不需要任何中间件，事件就存在一个文件里。
+# 这个 compose 只是为了「一条命令启动」，并把事件文件放进卷里，容器删了重建，历史还在。
+#   docker compose --profile java up --build     # Java 版，http://localhost:8080
+#   docker compose --profile python up --build   # Python 版，http://localhost:8080
+services:
+  java:
+    profiles: ["java"]
+    build: ./java
+    environment:
+      EVENT_FILE: /app/data/events.jsonl
+      PROJECTION_DELAY_MS: "0"
+    ports: ["8080:8080"]
+    volumes: ["events-java:/app/data"]
+
+  python:
+    profiles: ["python"]
+    build: ./python
+    environment:
+      EVENT_FILE: /app/data/events.jsonl
+      PROJECTION_DELAY_MS: "0"
+    ports: ["8080:8080"]
+    volumes: ["events-python:/app/data"]
+
+volumes:
+  events-java:
+  events-python:
