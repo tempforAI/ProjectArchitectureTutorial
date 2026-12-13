@@ -1,0 +1,6 @@
+server:
+  port: ${PORT:8084}
+
+spring:
+  application:
+    name: recommendation-service

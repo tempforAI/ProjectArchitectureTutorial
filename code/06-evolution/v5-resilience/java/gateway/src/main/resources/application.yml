@@ -1,0 +1,74 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DB:0}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 500        # 连后面的服务最多等 500 毫秒
+            response-timeout: 5s        # 后面的服务 5 秒不回就返回 504，不让请求一直挂着
+          routes:
+            # ---------------- v5 新增：两条限流路由，要排在 order-service 前面（order 越小越优先）
+            # 普通下单：令牌桶每秒放 ORDER_RATE 个令牌，桶里最多攒 ORDER_BURST 个。
+            # 拿不到令牌的请求直接返回 429 Too Many Requests，根本不会到订单服务。
+            - id: order-create
+              uri: ${ORDER_URL:http://localhost:8082}
+              order: -2
+              predicates:
+                - Path=/orders
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@routeKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${ORDER_RATE:20}
+                    redis-rate-limiter.burstCapacity: ${ORDER_BURST:40}
+            # 秒杀：后面是 Redis，扛得住的量大得多，所以阈值也高得多
+            - id: seckill
+              uri: ${ORDER_URL:http://localhost:8082}
+              order: -2
+              predicates:
+                - Path=/seckill/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@routeKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${SECKILL_RATE:500}
+                    redis-rate-limiter.burstCapacity: ${SECKILL_BURST:1000}
+            # ---------------- 和 v4 一样
+            - id: legacy-monolith
+              uri: ${LEGACY_URL:http://localhost:8090}
+              order: -1
+              predicates:
+                - Path=/products/ranking
+            - id: product-service
+              uri: ${PRODUCT_URL:http://localhost:8081}
+              predicates:
+                - Path=/products/**
+            - id: order-service
+              uri: ${ORDER_URL:http://localhost:8082}
+              predicates:
+                - Path=/orders/**,/payments/**,/users/**,/admin/**,/stats
+            # ---------------- v5 新增：故障注入入口，只为演示熔断和降级。生产环境绝对不要这样暴露
+            - id: chaos-inventory
+              uri: ${INVENTORY_URL:http://localhost:8083}
+              predicates:
+                - Path=/chaos/inventory
+              filters:
+                - SetPath=/chaos
+            - id: chaos-recommendation
+              uri: ${RECOMMENDATION_URL:http://localhost:8084}
+              predicates:
+                - Path=/chaos/recommendation
+              filters:
+                - SetPath=/chaos
+            # 注意：仍然没有 /inventory/** 和 /recommendations/** 的路由，这两个服务只给内部调用

@@ -1,0 +1,40 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: product-service
+  datasource:
+    # 默认 H2 内存库；用 MySQL：DB_URL=jdbc:mysql://localhost:3306/product_java DB_USER=shop DB_PASSWORD=shop
+    url: ${DB_URL:jdbc:h2:mem:product;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  sql:
+    init:
+      mode: always
+
+shop:
+  inventory-url: ${INVENTORY_URL:http://localhost:8083}
+  recommendation-url: ${RECOMMENDATION_URL:http://localhost:8084}
+
+# 熔断器配置（v5 新增）。两个依赖用同一套规则：
+#   最近 10 次调用里，至少有 5 次记录，且失败（含超时）或慢调用（超过 500 毫秒）占一半以上 → 打开（OPEN）；
+#   打开后 5 秒内所有调用直接走降级，不再请求对方；
+#   5 秒后放 2 个请求试探（HALF_OPEN），都成功就关闭（CLOSED），否则再打开 5 秒。
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 500ms
+        slow-call-rate-threshold: 50
+        wait-duration-in-open-state: 5s
+        permitted-number-of-calls-in-half-open-state: 2
+    instances:
+      inventory:
+        base-config: default
+      recommendation:
+        base-config: default

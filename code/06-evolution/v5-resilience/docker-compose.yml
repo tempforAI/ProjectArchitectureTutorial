@@ -1,0 +1,178 @@
+# v5：在 v4 的基础上加了 Redis（网关限流 + 秒杀名额）和推荐服务（演示降级）。
+#
+#   docker compose up --build java-gateway      # 只起 Java 版（网关 http://localhost:8080）
+#   docker compose up --build python-gateway    # 只起 Python 版（网关 http://localhost:8000）
+#   docker compose up --build                   # 两个版本都起（大约要 4GB 内存）
+#
+# 对外只暴露网关的端口。服务之间用服务名互相访问（http://java-product:8081 这样），
+# 这就是 Docker 自带的最简单的「服务发现」。生产环境换成 Nacos、Consul 或 Kubernetes 的 Service。
+# Java 版和 Python 版共用一个 Redis，用不同的库号（0 和 1）隔开，互不影响。
+x-mysql-wait: &mysql-wait
+  mysql:
+    condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.1.1
+    ports:
+      - "9094:9094"          # 给宿主机上直接运行的服务用
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 30s
+      start_period: 15s
+      retries: 20
+
+  # ---------------------------------------------------------------- Java 版
+  java-inventory:
+    build: ./java/inventory-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/inventory_java
+      DB_USER: inventory_svc
+      DB_PASSWORD: inventory_pwd
+    depends_on: *mysql-wait
+
+  java-recommendation:
+    build: ./java/recommendation-service
+
+  java-product:
+    build: ./java/product-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/product_java
+      DB_USER: product_svc
+      DB_PASSWORD: product_pwd
+      INVENTORY_URL: http://java-inventory:8083
+      RECOMMENDATION_URL: http://java-recommendation:8084
+    depends_on: *mysql-wait
+
+  java-order:
+    build: ./java/order-service
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/order_java
+      DB_USER: order_svc
+      DB_PASSWORD: order_pwd
+      PRODUCT_URL: http://java-product:8081
+      INVENTORY_URL: http://java-inventory:8083
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-java
+      TOPIC_SECKILL: seckill-order-java
+      GROUP_PREFIX: java-
+      REDIS_HOST: redis
+      REDIS_DB: 0
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  java-gateway:
+    build: ./java/gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PRODUCT_URL: http://java-product:8081
+      ORDER_URL: http://java-order:8082
+      INVENTORY_URL: http://java-inventory:8083           # 只为 /chaos 故障注入
+      RECOMMENDATION_URL: http://java-recommendation:8084  # 只为 /chaos 故障注入
+      LEGACY_URL: http://legacy-monolith:8080     # 旧单体（本示例没有启动它）
+      REDIS_HOST: redis
+      REDIS_DB: 0
+      ORDER_RATE: 20          # 普通下单：每秒 20 个令牌
+      ORDER_BURST: 40         # 最多攒 40 个
+      SECKILL_RATE: 500
+      SECKILL_BURST: 1000
+    depends_on: [redis, java-product, java-order, java-inventory, java-recommendation]
+
+  # ---------------------------------------------------------------- Python 版
+  python-inventory:
+    build: ./python/inventory-service
+    environment:
+      DB_URL: mysql+pymysql://inventory_svc:inventory_pwd@mysql:3306/inventory_python?charset=utf8mb4
+    depends_on: *mysql-wait
+
+  python-recommendation:
+    build: ./python/recommendation-service
+
+  python-product:
+    build: ./python/product-service
+    environment:
+      DB_URL: mysql+pymysql://product_svc:product_pwd@mysql:3306/product_python?charset=utf8mb4
+      INVENTORY_URL: http://python-inventory:8003
+      RECOMMENDATION_URL: http://python-recommendation:8004
+    depends_on: *mysql-wait
+
+  python-order:
+    build: ./python/order-service
+    environment:
+      DB_URL: mysql+pymysql://order_svc:order_pwd@mysql:3306/order_python?charset=utf8mb4
+      PRODUCT_URL: http://python-product:8001
+      INVENTORY_URL: http://python-inventory:8003
+      KAFKA_SERVERS: kafka:9092
+      TOPIC_ORDER_PAID: order-paid-python
+      TOPIC_SECKILL: seckill-order-python
+      GROUP_PREFIX: python-
+      REDIS_URL: redis://redis:6379/1
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  python-gateway:
+    build: ./python/gateway
+    ports:
+      - "8000:8000"
+    environment:
+      PRODUCT_URL: http://python-product:8001
+      ORDER_URL: http://python-order:8002
+      INVENTORY_URL: http://python-inventory:8003
+      RECOMMENDATION_URL: http://python-recommendation:8004
+      LEGACY_URL: http://legacy-monolith:8000
+      REDIS_URL: redis://redis:6379/1
+      ORDER_RATE: 20
+      ORDER_BURST: 40
+      SECKILL_RATE: 500
+      SECKILL_BURST: 1000
+    depends_on: [redis, python-product, python-order, python-inventory, python-recommendation]
