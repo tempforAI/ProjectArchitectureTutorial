@@ -131,7 +131,8 @@ def text_width(cx: cairo.Context, s: str) -> float:
 
 def draw_text(cx: cairo.Context, x: float, y: float, s: str, size: float = 26, color=FG, alpha: float = 1.0,
               align: str = "center", bold: bool = False, mono: bool = False) -> float:
-    """在 (x, y) 处画一行字，y 是文字的垂直中心。返回文字宽度。"""
+    """在 (x, y) 处画一行字，y 是文字的垂直中心。返回文字宽度。
+    注意：文字字体里没有彩色 emoji，emoji 要用 Emoji 元素或 draw_emoji 单独画。"""
     if alpha <= 0 or not s:
         return 0.0
     font(cx, size, bold, mono)
@@ -148,9 +149,9 @@ def draw_text(cx: cairo.Context, x: float, y: float, s: str, size: float = 26, c
     return w
 
 
-def wrap(cx: cairo.Context, s: str, size: float, max_w: float, mono: bool = False) -> list[str]:
-    """按宽度自动换行（中文逐字，英文单词尽量不拆）"""
-    font(cx, size, mono=mono)
+def wrap(cx: cairo.Context, s: str, size: float, max_w: float, mono: bool = False, bold: bool = False) -> list[str]:
+    """按宽度自动换行（中文逐字，英文单词尽量不拆）。bold 要和实际绘制时一致，否则粗体会超宽"""
+    font(cx, size, bold=bold, mono=mono)
     lines: list[str] = []
     for para in s.split("\n"):
         tokens = re.findall(r"[A-Za-z0-9_\-./:+#%@]+|\s+|.", para)
@@ -349,7 +350,7 @@ class Card(El):
         super().__init__()
         self.x, self.y, self.w, self.h = x, y, w, h
         self.title, self.sub, self.icon, self.color, self.layout = title, sub, icon, color, layout
-        self.size, self.sub_size = size, sub_size or max(14, int(size * 0.62))
+        self.size, self.sub_size = size, sub_size or max(16, int(size * 0.7))
         self.fill, self.radius, self.bold, self.align = fill, radius, bold, align
         self.icon_size = icon_size or (min(h * 0.55, 56) if layout == "row" else min(h * 0.42, 64))
         self.glow = 0.0   # 被 Pulse 高亮时置为 >0
@@ -402,7 +403,7 @@ class Card(El):
             self._text_block(cx, self.x, ty, w - 20, al, "center")
 
     def _text_block(self, cx, x, y, max_w, al, align):
-        tl = wrap(cx, self.title, self.size, max_w) if self.title else []
+        tl = wrap(cx, self.title, self.size, max_w, bold=self.bold) if self.title else []
         sl = wrap(cx, self.sub, self.sub_size, max_w) if self.sub else []
         lh_t, lh_s = self.size * 1.25, self.sub_size * 1.35
         total = len(tl) * lh_t + len(sl) * lh_s
@@ -976,7 +977,7 @@ class Bubble(El):
         cx.translate(self.x, self.y)
         cx.scale(k, k)
         inner_w = self.w - 28 - (40 if self.icon else 0)
-        lines = wrap(cx, self.text, self.size, inner_w)
+        lines = wrap(cx, self.text, self.size, inner_w, bold=True)
         h = len(lines) * self.size * 1.4 + 22
         x0, y0 = -self.w / 2, -h / 2
         rrect(cx, x0, y0, self.w, h, 14)

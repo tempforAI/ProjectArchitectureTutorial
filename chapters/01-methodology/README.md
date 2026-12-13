@@ -1,6 +1,6 @@
 # 第 1 章　架构选型方法论：先学会「怎么想」
 
-> 🎬 先看视频（约 2 分钟）：[videos/ch01-methodology.mp4](../../videos/ch01-methodology.mp4)
+> 🎬 先看视频（约 7 分钟）：[videos/ch01-methodology.mp4](../../videos/ch01-methodology.mp4)
 > 💻 本章代码：[code/01-methodology](../../code/01-methodology/)（一个「加权决策矩阵」小工具，Java 和 Python 各一份）
 
 这一章不讲任何具体技术，只讲一件事：**面对一堆方案时，怎么做出靠谱的选择**。

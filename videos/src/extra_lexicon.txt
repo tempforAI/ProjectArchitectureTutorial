@@ -23,3 +23,39 @@ rocketmq r aa k ah t eh m k y uw 7 9 7 8 7 10 7 7 7 9
 valkey v ae l k iy 7 9 7 7 10
 memcached m eh m k ae sh t 7 9 7 7 10 7 7
 seata s iy ah t ah 7 9 8 7 8
+modulith m aa jh ah l ih th 7 9 7 8 7 10 7
+archunit aa r ch y uw n ah t 9 7 7 7 10 7 8 7
+mulesoft m y uw l s aa f t 7 7 9 7 7 10 7 7
+shopify sh aa p ih f ay 7 9 7 8 7 10
+django jh ae ng g ow 7 9 7 7 8
+linter l ih n t er 7 9 7 7 8
+skywalking s k ay w ao k ih ng 7 7 9 7 10 7 8 7
+loki l ow k iy 7 9 7 8
+opentelemetry ow p ah n t ah l eh m ah t r iy 10 7 8 7 7 8 7 9 7 8 7 7 8
+ingress ih n g r eh s 9 7 7 7 8 7
+yaml y ae m ah l 7 9 7 8 7
+configmap k aa n f ih g m ae p 7 9 7 7 8 7 7 10 7
+traefik t r ae f ih k 7 7 9 7 8 7
+apisix ey p iy ay s ih k s 10 7 10 10 7 9 7 7
+webflux w eh b f l ah k s 7 9 7 7 7 10 7 7
+binlog b ih n l ao g 7 9 7 7 10 7
+debezium d ah b iy z iy ah m 7 8 7 9 7 8 8 7
+redisson r eh d ih s ah n 7 9 7 8 7 8 7
+requeue r iy k y uw 7 8 7 7 9
+fanout f ae n aw t 7 9 7 10 7
+headers hh eh d er z 7 9 7 8 7
+basicack b ey s ih k ae k 7 9 7 8 7 10 7
+basicnack b ey s ih k n ae k 7 9 7 8 7 7 10 7
+eventid ih v eh n t ay d iy 8 7 9 7 7 10 7 10
+opensearch ow p ah n s er ch 9 7 8 7 7 10 7
+shardingsphere sh aa r d ih ng s f ih r 7 9 7 7 8 7 7 7 10 7
+lucene l uw s iy n 7 8 7 9 7
+innodb ih n ow d iy b iy 9 7 8 7 10 7 10
+jsonb jh ey s ah n b iy 7 9 7 8 7 7 10
+jdbc jh ey d iy b iy s iy 7 9 7 9 7 9 7 9
+tidb t ay d iy b iy 7 9 7 10 7 10
+dockerfile d aa k er f ay l 7 9 7 8 7 10 7
+kustomize k ah s t ah m ay z 7 9 7 7 8 7 10 7
+podman p aa d m ae n 7 9 7 7 8 7
+traceid t r ey s ay d iy 7 7 9 7 10 7 9
+sku eh s k ey y uw 9 7 7 9 7 9

@@ -1,6 +1,6 @@
 # 4.1 Redis：缓存、计数器、分布式锁、排行榜
 
-> 🎬 先看视频（约 2 分钟）：[videos/ch04-01-redis.mp4](../../videos/ch04-01-redis.mp4)
+> 🎬 先看视频（约 6 分钟）：[videos/ch04-01-redis.mp4](../../videos/ch04-01-redis.mp4)
 > 💻 本节代码：[code/04-tools/redis](../../code/04-tools/redis/)（Java 和 Python 各一份，`docker compose up --build` 一条命令启动）
 
 学完这一节，你应该能回答：
