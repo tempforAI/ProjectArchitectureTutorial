@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8080}
+
+# 熔断器参数：和 Python 版自己实现的熔断器保持一致
+resilience4j:
+  circuitbreaker:
+    instances:
+      recommendation:
+        sliding-window-type: COUNT_BASED          # 按最近 N 次调用统计（也可以按最近 N 秒：TIME_BASED）
+        sliding-window-size: 10                   # 统计最近 10 次
+        minimum-number-of-calls: 5                # 至少 5 次才开始算失败率，免得 1 次失败就 100%
+        failure-rate-threshold: 50                # 失败率 >= 50% 就跳闸
+        wait-duration-in-open-state: 3s           # 跳闸后冷却 3 秒（生产上一般 10 到 60 秒）
+        permitted-number-of-calls-in-half-open-state: 3   # 半开时放 3 个试探请求
+        register-health-indicator: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always

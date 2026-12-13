@@ -1,0 +1,14 @@
+# 一条命令启动 Java 版和 Python 版（本例不依赖任何中间件，推荐服务是在应用内模拟的）
+#   docker compose up --build
+#   Java 版   http://localhost:8080   （熔断器监控：http://localhost:8080/actuator/circuitbreakers）
+#   Python 版 http://localhost:8000   （接口文档：http://localhost:8000/docs）
+services:
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"
