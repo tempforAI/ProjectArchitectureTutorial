@@ -1,0 +1,5 @@
+# 本章示例运行时产生的本地数据库文件
+*.db
+*.db-journal
+*.mv.db
+*.trace.db
