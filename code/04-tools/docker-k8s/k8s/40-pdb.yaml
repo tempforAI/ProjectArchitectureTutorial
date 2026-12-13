@@ -1,0 +1,24 @@
+# PodDisruptionBudget（干扰预算）：运维主动维护机器（比如升级节点、腾空一台机器）时，
+# 保证这个服务至少还有 1 个 Pod 在跑，不会被一次性全部赶走。
+# 它管的是「主动的」驱逐，机器突然宕机这种意外它管不了，那要靠多副本 + 分散部署。
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: product-java
+  namespace: shop
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: product-java
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: product-python
+  namespace: shop
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: product-python

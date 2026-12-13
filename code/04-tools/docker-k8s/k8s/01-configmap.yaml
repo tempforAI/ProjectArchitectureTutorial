@@ -1,0 +1,15 @@
+# ConfigMap：存放「不敏感」的配置。
+# 镜像里不写死任何环境相关的值，开发、测试、生产用同一个镜像，只是挂不同的 ConfigMap。
+#
+# 注意：配置是以环境变量的方式注入的，改了 ConfigMap 之后，已经在跑的 Pod 不会自动生效，
+# 需要执行 kubectl -n shop rollout restart deployment/product-java 滚动重启一遍。
+# 想做到「不重启热更新」，就得用上一节讲的配置中心（Nacos、Consul），或者把 ConfigMap 挂成文件再自己监听。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: product-config
+  namespace: shop
+data:
+  APP_PROMO_BANNER: "双十一大促"
+  APP_LOW_STOCK_THRESHOLD: "10"
+  APP_WARMUP_SECONDS: "5"

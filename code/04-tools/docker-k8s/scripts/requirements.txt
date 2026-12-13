@@ -1,0 +1,3 @@
+PyYAML==6.0.4
+# 可选：按 K8s 官方的 JSON Schema 离线检查字段名、类型有没有写错
+kubernetes-validate==1.37.0

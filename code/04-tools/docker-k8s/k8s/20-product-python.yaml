@@ -1,0 +1,99 @@
+# ============================================================
+# 商品服务（Python 版）：Deployment + Service
+# 结构和 10-product-java.yaml 完全一样，详细注释看那个文件，这里只标出不同的地方。
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-python
+  namespace: shop
+  labels:
+    app: product-python
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: product-python
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: product-python
+        version: "1.0.0"
+    spec:
+      terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: product-python
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: shop/product-python:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8090
+          envFrom:
+            - configMapRef:
+                name: product-config
+            - secretRef:
+                name: product-secret
+          env:
+            - name: APP_VERSION
+              value: "1.0.0"
+          # 不同点 1：Python 进程比 JVM 轻得多，资源给少一些
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          # 不同点 2：Python 启动快，启动探针给 30 秒就够
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-python
+  namespace: shop
+spec:
+  type: ClusterIP
+  selector:
+    app: product-python
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

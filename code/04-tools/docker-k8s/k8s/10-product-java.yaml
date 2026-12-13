@@ -1,0 +1,128 @@
+# ============================================================
+# 商品服务（Java 版）：Deployment + Service
+#
+# Deployment 管「跑几个、怎么跑、怎么升级」；
+# Service 管「别人怎么找到它们」，给一组 Pod 一个固定的名字和地址。
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-java
+  namespace: shop
+  labels:
+    app: product-java
+spec:
+  # 平时跑 2 个副本，挂一个还有一个顶着。大促时 HPA（见 30-hpa.yaml）会自动往上加。
+  # 注意：配了 HPA 之后，副本数以 HPA 为准，这里的值只在第一次创建时生效。
+  replicas: 2
+  # Deployment 靠这个标签认领「哪些 Pod 归我管」，必须和下面 template 里的 labels 对得上
+  selector:
+    matchLabels:
+      app: product-java
+  # 滚动更新策略：先多起 1 个新的，新的就绪了再停 1 个旧的，过程中可用副本数一个都不少
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: product-java
+        version: "1.0.0"
+    spec:
+      # 收到停止信号后最多等 30 秒，超时就强杀（SIGKILL）。
+      # 它必须大于「preStop 的 5 秒 + 应用优雅停机的 20 秒」，否则优雅停机做不完
+      terminationGracePeriodSeconds: 30
+      # 尽量把副本分散到不同的机器上，一台机器宕了不至于全军覆没
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: product-java
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          # 一定要写明确的版本号，别用 latest：latest 今天和明天可能是两个东西，出了问题都没法回滚
+          image: shop/product-java:1.0.0
+          # 本地用 kind/minikube 时镜像是手动导入的，IfNotPresent 表示本地有就不去远程拉
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          # 不敏感的配置从 ConfigMap 来，密码从 Secret 来
+          envFrom:
+            - configMapRef:
+                name: product-config
+            - secretRef:
+                name: product-secret
+          env:
+            - name: APP_VERSION
+              value: "1.0.0"
+          # ---------- 资源 ----------
+          # requests：调度时「预订」的资源，K8s 按它找有空位的机器；HPA 也是按它算 CPU 使用率的。
+          # limits：硬上限。CPU 超了会被限速，内存超了容器直接被杀（OOMKilled）。
+          # Java 的内存 requests 和 limits 设成一样，JVM 的堆按 limits 的 75% 算（见 Dockerfile），心里有数。
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          # ---------- 三种探针 ----------
+          # 启动探针：Java 启动慢，在它成功之前，另外两个探针都不会开始。
+          # 每 3 秒查一次，最多容忍 40 次，也就是给启动留足 2 分钟，避免还没启动完就被当成卡死重启。
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40
+          # 就绪探针：失败了 K8s 就把这个 Pod 从 Service 里摘掉，不再转流量过来，但不会重启它。
+          # 预热没完成、被手动下线时，它会返回 503。
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          # 存活探针：连续失败 3 次（30 秒）才重启容器。只检查进程本身，不检查数据库这些外部依赖。
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          # ---------- 优雅下线 ----------
+          # Pod 被删除时，「从 Service 里摘掉」和「给容器发 SIGTERM」是同时开始的，
+          # 摘除要花一点时间传到各个节点，这期间还可能有新请求打进来。
+          # 所以先睡 5 秒，等摘除生效了再让应用开始停机，就不会有请求被拒绝。
+          # （K8s 1.30 起也可以写成 preStop: { sleep: { seconds: 5 } }，不依赖镜像里有 sleep 命令）
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          securityContext:
+            allowPrivilegeEscalation: false
+---
+# Service：给这组 Pod 一个固定的入口。
+# 集群里的其他服务直接访问 http://product-java.shop（或者同命名空间里的 http://product-java）就行，
+# 不用关心背后有几个 Pod、IP 是多少，Pod 换了 IP 也没关系。
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-java
+  namespace: shop
+spec:
+  type: ClusterIP
+  # 按标签找 Pod：只有 readiness 通过的 Pod 才会被加进来
+  selector:
+    app: product-java
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

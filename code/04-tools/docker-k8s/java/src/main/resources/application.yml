@@ -1,0 +1,41 @@
+server:
+  port: ${PORT:8080}
+  # 优雅停机：收到 SIGTERM 后不再接新请求，但把手上正在处理的请求做完再退出。
+  # 滚动更新、缩容时 K8s 都是先发 SIGTERM，没有这一行，正在下单的请求会被直接掐断。
+  shutdown: graceful
+
+spring:
+  application:
+    name: product-service
+  lifecycle:
+    # 最多等 20 秒。要比 K8s 的 terminationGracePeriodSeconds（30 秒）短，
+    # 否则还没等完，K8s 就发 SIGKILL 强杀了。
+    timeout-per-shutdown-phase: 20s
+
+app:
+  version: ${APP_VERSION:1.0.0}
+  promo-banner: ${APP_PROMO_BANNER:日常价}
+  low-stock-threshold: ${APP_LOW_STOCK_THRESHOLD:10}
+  db-password: ${APP_DB_PASSWORD:}
+  warmup-seconds: ${APP_WARMUP_SECONDS:3}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # 打开 /actuator/health/liveness 和 /actuator/health/readiness 两个探针地址。
+      # 在 K8s 里运行时 Spring Boot 会自动打开，这里显式写上，本地和 docker 里也能用。
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        # readiness = 框架自带的就绪状态 + 我们自己的「接客开关」
+        readiness:
+          include: readinessState,traffic
+        # liveness 只看进程本身是不是卡死了，千万别把数据库之类的外部依赖放进来：
+        # 数据库一抖，所有 Pod 一起被重启，小问题就变成了大事故
+        liveness:
+          include: livenessState

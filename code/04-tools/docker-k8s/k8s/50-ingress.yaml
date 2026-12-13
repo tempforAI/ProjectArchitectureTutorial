@@ -1,0 +1,32 @@
+# Ingress：集群的「大门」，把外部的 HTTP 请求按域名、路径转给里面的 Service。
+# 它只是一份规则，真正干活的是 Ingress Controller（最常见的是 ingress-nginx，本质就是上一节讲的 Nginx）。
+#
+# 本地测试时在 /etc/hosts 里加一行：127.0.0.1 java.shop.local python.shop.local
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+  namespace: shop
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: java.shop.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: product-java
+                port:
+                  name: http
+    - host: python.shop.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: product-python
+                port:
+                  name: http

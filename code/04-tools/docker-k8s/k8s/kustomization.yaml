@@ -1,0 +1,14 @@
+# 用 kubectl apply -k k8s/ 一次性按顺序创建下面所有资源。
+# kustomize 是 kubectl 自带的，不用另外安装。以后要区分开发、生产环境，
+# 可以在它的基础上加 overlays（比如生产环境副本数更多），不用复制一份 yaml 改。
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 02-secret.yaml
+  - 10-product-java.yaml
+  - 20-product-python.yaml
+  - 30-hpa.yaml
+  - 40-pdb.yaml
+  - 50-ingress.yaml

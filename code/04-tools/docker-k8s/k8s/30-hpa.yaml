@@ -1,0 +1,79 @@
+# ============================================================
+# HPA（水平自动扩缩容）：按 CPU 使用率自动加减副本。
+#
+# 计算方式：期望副本数 = 当前副本数 × 当前 CPU 使用率 ÷ 目标使用率（向上取整）
+# 比如现在 2 个副本，平均 CPU 用到了 requests 的 150%，目标 60%：
+#   2 × 150 ÷ 60 = 5，于是扩到 5 个。
+#
+# 前提条件：
+#   1. 集群里装了 metrics-server（kind 需要手动装，见 README）；
+#   2. 容器必须写了 resources.requests.cpu，否则「使用率」没有分母，HPA 不工作。
+# ============================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: product-java
+  namespace: shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: product-java
+  # 最少 2 个保证高可用，最多 10 个防止失控把集群资源吃光
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    # 扩容要快：流量来了不能等，每 15 秒最多翻一倍
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+    # 缩容要慢：流量下去后再观察 5 分钟，确认真的闲了，每分钟最多减 1 个，避免来回抖动
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: product-python
+  namespace: shop
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: product-python
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
