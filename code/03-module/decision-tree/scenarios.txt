@@ -1,0 +1,25 @@
+# 典型场景：答案序列 => 期望的结论节点。Java 的 --self-test 和 Python 的 pytest 都用这份文件，
+# 保证两个脚本读同一棵树时走出同样的结果。
+1,1 => if_else            # 配送方式只有普通和同城两种
+1,2,1 => strategy         # 支付方式长到了八种
+1,2,2 => chain            # 下单前的一串校验
+1,2,3 => decorator        # 优惠可以叠加
+1,2,4 => template         # 各种报表导出
+1,2,5 => factory          # 按渠道创建支付客户端
+2,1 => enum_field         # 优惠券只有可用和已用
+2,2 => state_machine      # 订单有草稿、已下单、已支付、已发货、已取消
+3,1 => srp
+3,2 => decouple
+3,3 => dip
+4,1 => anemic             # 商品分类管理
+4,2,1 => aggregate        # 订单
+4,2,2 => rich_light
+5,1 => adapter            # 只接一家物流
+5,2 => adapter_strategy   # 顺丰、京东、中通都要接
+6,1 => same_tx
+6,2 => observer           # 下单后发短信、加积分
+6,3 => outbox             # 通知库存服务，一条都不能丢
+7,1 => layer_web
+7,2 => layer_app
+7,3 => layer_domain
+7,4 => layer_infra
