@@ -1,0 +1,13 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: module-layers
+  datasource:
+    # 内存库，进程结束数据就没了；DB_CLOSE_DELAY=-1 让连接全关掉时库也不消失
+    url: jdbc:h2:mem:shop;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always   # 启动时执行 schema.sql 和 data.sql

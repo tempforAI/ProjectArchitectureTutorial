@@ -1,0 +1,5 @@
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+# TestClient 依赖 httpx
+httpx==0.29.0
+pytest==8.4.2
