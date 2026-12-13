@@ -1,0 +1,4 @@
+java/target/
+python/**/__pycache__/
+*.rdb
+*.aof
