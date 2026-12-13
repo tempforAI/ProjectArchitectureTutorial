@@ -1,0 +1,22 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all                       # 所有副本都写入才算发送成功
+      properties:
+        enable.idempotence: true      # 生产者重试时 Kafka 自动去重（只管 Kafka 内部）
+    consumer:
+      group-id: java-points-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false       # 处理完再提交位点
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record                # 每处理完一条就提交位点
+
+logging:
+  level:
+    org.apache.kafka: warn
