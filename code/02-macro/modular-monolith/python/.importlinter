@@ -1,0 +1,30 @@
+; 模块边界的自动检查：在 python 目录下运行 lint-imports
+[importlinter]
+root_package = shop
+include_external_packages = True
+
+[importlinter:contract:private]
+name = 下划线开头的 _internal 是模块私有的：只有本模块自己能 import
+type = private_modules
+packages_with_private_modules = shop
+; main 负责把各模块的路由组装起来，是唯一的例外
+ignore_imports =
+    shop.main -> shop.*._internal
+
+[importlinter:contract:layers]
+name = 模块之间只能单向依赖：上层可以用下层，下层不许反过来用上层
+type = layers
+layers =
+    shop.main
+    shop.admin | shop.notification
+    shop.order
+    shop.catalog | shop.inventory
+    shop.shared
+
+[importlinter:contract:shared-no-web]
+name = shared 只放技术代码：不许依赖 Web 框架
+type = forbidden
+source_modules = shop.shared
+forbidden_modules =
+    fastapi
+    starlette

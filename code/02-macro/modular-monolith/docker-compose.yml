@@ -1,0 +1,16 @@
+# 一条命令启动：Java 版 + Python 版（两个版本功能完全一样，任选一个体验）
+#   docker compose up --build
+# 然后：
+#   Java 版   http://localhost:8080
+#   Python 版 http://localhost:8000   （自带接口文档：http://localhost:8000/docs）
+# 模块化单体仍然只有一个进程：数据库用的是进程内的 H2（Java）和 SQLite（Python），不需要额外的中间件。
+services:
+  java-app:
+    build: ./java
+    ports:
+      - "8080:8080"
+
+  python-app:
+    build: ./python
+    ports:
+      - "8000:8000"

@@ -1,0 +1,17 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: modular-shop
+  datasource:
+    # H2 内存数据库，启动时执行 schema.sql 建表。换成 MySQL 只需要改这几行
+    url: jdbc:h2:mem:shop;DB_CLOSE_DELAY=-1
+  sql:
+    init:
+      mode: always
+  modulith:
+    events:
+      jdbc:
+        # 自动创建 event_publication 表，用来记录「事件有没有被每个监听器成功处理」
+        schema-initialization:
+          enabled: true
