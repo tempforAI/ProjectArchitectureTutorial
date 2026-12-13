@@ -26,7 +26,7 @@ cards = [("辣", "宫保鸡丁 · 水煮鱼 · 辣子鸡", 200, RED), ("鸡", "�
 for word, dishes, y, col in cards:
     s.add(Card(620, y, 420, 100, word, dishes, "🏷️", col, size=24), at="关键词卡片")
 s.say("看一眼辣和鸡两张卡片，取交集：宫保鸡丁和辣子鸡，不用翻菜单。这面卡片墙就是倒排索引，点菜员就是Elasticsearch。")
-s.add(Pulse((620, 265, 440, 250), color=GREEN), at="取交集")
+s.add(Pulse((620, 265, 220, 125), color=GREEN), at="取交集")
 s.add(Card(1080, 330, 300, 110, "宫保鸡丁 · 辣子鸡", "两张卡都有", "✅", GREEN, size=21), at="宫保鸡丁")
 s.add(Text(640, 585, "数据库：编号 → 内容（正排）    ES：词 → 编号（倒排）", 22, MUTED), at="倒排索引")
 
