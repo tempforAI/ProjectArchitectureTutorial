@@ -2,3 +2,5 @@ pillow==13.0.0
 numpy==2.5.5
 soundfile==0.14.0
 sherpa-onnx==2.0.4
+pycairo==1.29.2
+pygments==2.21.0
