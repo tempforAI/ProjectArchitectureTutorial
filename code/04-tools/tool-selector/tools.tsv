@@ -1,0 +1,20 @@
+# 工具选型数据：Java 版和 Python 版共用这一份。用制表符分隔，可以直接用表格软件打开编辑。
+# 阶段：1 = 小面馆（单体、一两台机器），2 = 大餐厅（几个服务），3 = 连锁店（几十个服务、要弹性）
+key	领域	最早阶段	遇到什么问题	先考虑	备选	什么时候别用	还没到这个阶段时	正文
+cache	缓存	2	同样的数据被反复读取，数据库读压力大、接口慢？	Redis	本地缓存 Caffeine；Memcached	数据要求强一致；QPS 很低、加索引就能解决	先加索引、优化 SQL，热点数据用本地缓存	01-redis.md
+counter	缓存	2	需要分布式锁、计数器、排行榜、限流这类共享状态？	Redis	ZooKeeper、etcd（强一致的锁）	锁失效会造成资损的场景，不能只靠 Redis 锁，要再加数据库唯一约束兜底	单机时用数据库行锁或唯一索引	01-redis.md
+async	消息	2	一个操作完成后要通知很多下游，同步调用又慢又耦合？	RabbitMQ / RocketMQ	Kafka；Redis Stream	调用方必须马上拿到结果；只有一两个下游	进程内事件 + 数据库任务表 + 定时任务	03-rabbitmq-rocketmq.md
+stream	消息	3	海量日志、埋点、业务事件，要被多个系统各自消费、还要能回放？	Kafka	Pulsar；RocketMQ	消息量小；需要复杂路由、单条消息确认、延迟消息	先用 RabbitMQ 或直接写数据库	02-kafka.md
+delay	消息	2	订单超时自动取消、定时提醒这类延迟任务？	RocketMQ 延时消息 / RabbitMQ 死信	Redis 有序集合；时间轮	任务量很小，几分钟的误差可以接受	定时任务扫表	03-rabbitmq-rocketmq.md
+rdbms	数据库	1	订单、账户这类核心数据，需要事务和强一致？	MySQL / PostgreSQL	云数据库（RDS）；分布式数据库 TiDB	数据结构极不固定；纯日志类海量写入	无需替代，第一天就用	04-mysql-postgresql.md
+search	搜索	2	商品搜索、全文检索、多条件筛选和聚合统计，数据库 LIKE 扛不住？	Elasticsearch	OpenSearch；PostgreSQL 全文检索；Meilisearch	把它当主数据库；数据量小、条件简单	MySQL 索引 + LIKE 前缀匹配，或 PostgreSQL 全文检索	05-elasticsearch.md
+document	数据库	2	数据结构经常变、字段不固定（商品多种属性、内容类数据）？	MongoDB	PostgreSQL 的 JSONB	需要多表关联和复杂事务；团队只熟悉 SQL	关系库里加一个 JSON 字段	06-mongodb.md
+entry	入口	1	需要统一入口：HTTPS、负载均衡、静态文件、按路径转发？	Nginx	云负载均衡（SLB/ALB）；Caddy；Traefik	不存在，几乎都需要一个入口	无需替代，第一天就用	07-nginx-gateway.md
+gateway	入口	2	多个服务都要做鉴权、限流、路由，每个服务各写一遍？	API 网关：Spring Cloud Gateway / APISIX	Kong；云 API 网关；Envoy	只有一个单体应用；服务只有两三个	Nginx + 应用内的拦截器	07-nginx-gateway.md
+discovery	服务治理	2	服务实例经常增减、IP 不固定，调用方找不到对方？	Nacos / Consul	Kubernetes Service；Eureka（老项目）	已经在 Kubernetes 上；实例固定的两三个服务	域名 + 负载均衡器写在配置里	08-nacos-consul.md
+config	服务治理	2	改个开关、阈值就要发版，几十个实例配置还不一致？	Nacos / Apollo	Consul KV；Kubernetes ConfigMap	配置一年改不了几次	环境变量 + 配置文件	08-nacos-consul.md
+container	部署	1	环境不一致，「在我电脑上明明能跑」，部署全靠手工？	Docker + Compose	Podman	几乎都值得做	无需替代，尽早做	09-docker-kubernetes.md
+orchestration	部署	3	服务很多，需要自动扩缩、不停机发布、挂了自动恢复？	Kubernetes（云托管）	Serverless 容器（SAE、Cloud Run）；K3s	一两台机器、两三个人的团队；没人运维	Docker Compose 或 Serverless 容器	09-docker-kubernetes.md
+metrics	可观测性	2	不知道系统健不健康，出了问题用户比你先知道？	Prometheus + Grafana	云厂商监控；VictoriaMetrics	几乎都需要，只是规模不同	云厂商自带的主机监控 + 拨测	10-observability.md
+logs	可观测性	2	日志散落在很多台机器上，排查问题要一台台登录？	Loki / ELK	云日志服务（SLS、CloudWatch）	单机应用，日志量很小	日志写文件按天切割，结构化输出	10-observability.md
+tracing	可观测性	3	一次请求经过好几个服务，慢了不知道慢在哪？	OpenTelemetry + Jaeger / SkyWalking	Grafana Tempo；云 APM	单体应用；服务只有两三个	日志里带上 traceId	10-observability.md
